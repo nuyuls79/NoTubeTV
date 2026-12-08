@@ -42,11 +42,17 @@ fun YoutubeWV(youtubeVM: YoutubeVM = viewModel()) {
     val loadingState = state.loadingState
     val exitTrigger = remember { mutableStateOf(false) }
 
-    // Translate native back-presses to 'escape' button press
+    // Penanganan tombol Back yang disesuaikan agar tidak stuck di profil
     BackHandler {
-        if (state.loadingState is LoadingState.Finished)
-            navigator.evaluateJavaScript(readRaw(context, R.raw.back_bridge))
-        else exitTrigger.value = true
+        if (state.loadingState is LoadingState.Finished) {
+            if (navigator.canGoBack) {
+                navigator.navigateBack()
+            } else {
+                exitTrigger.value = true
+            }
+        } else {
+            exitTrigger.value = true
+        }
     }
 
     // Fetch scripts and updates at launch
