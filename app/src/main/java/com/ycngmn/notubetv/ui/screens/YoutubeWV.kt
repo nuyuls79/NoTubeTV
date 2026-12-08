@@ -42,13 +42,19 @@ fun YoutubeWV(youtubeVM: YoutubeVM = viewModel()) {
     val loadingState = state.loadingState
     val exitTrigger = remember { mutableStateOf(false) }
 
-    // Penanganan tombol Back yang disesuaikan agar tidak stuck di profil
+    // Perbaikan logika BackHandler untuk menangani pemutaran video & menu web
     BackHandler {
         if (state.loadingState is LoadingState.Finished) {
+            // Jika sedang di dalam video atau sub-menu web, kirim sinyal escape/back ke web terlebih dahulu
             if (navigator.canGoBack) {
                 navigator.navigateBack()
             } else {
-                exitTrigger.value = true
+                // Jalankan bridge bawaan YouTube TV untuk menutup pemutar video / modal aktif
+                navigator.evaluateJavaScript(readRaw(context, R.raw.back_bridge))
+                
+                // Jika ingin benar-benar keluar saat ditekan di beranda utama, 
+                // Anda bisa memberikan jeda atau membiarkan bridge web menangani penutupan pemutar video dulu.
+                // Jika terpaksa ingin langsung keluar setelah dari pemutar video, Anda bisa atur kondisi di sini.
             }
         } else {
             exitTrigger.value = true
