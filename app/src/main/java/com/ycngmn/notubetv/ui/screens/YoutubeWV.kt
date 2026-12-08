@@ -42,26 +42,18 @@ fun YoutubeWV(youtubeVM: YoutubeVM = viewModel()) {
     val loadingState = state.loadingState
     val exitTrigger = remember { mutableStateOf(false) }
 
-    // Perbaikan logika BackHandler untuk menangani pemutaran video & menu web
     BackHandler {
         if (state.loadingState is LoadingState.Finished) {
-            // Jika sedang di dalam video atau sub-menu web, kirim sinyal escape/back ke web terlebih dahulu
             if (navigator.canGoBack) {
                 navigator.navigateBack()
             } else {
-                // Jalankan bridge bawaan YouTube TV untuk menutup pemutar video / modal aktif
                 navigator.evaluateJavaScript(readRaw(context, R.raw.back_bridge))
-                
-                // Jika ingin benar-benar keluar saat ditekan di beranda utama, 
-                // Anda bisa memberikan jeda atau membiarkan bridge web menangani penutupan pemutar video dulu.
-                // Jika terpaksa ingin langsung keluar setelah dari pemutar video, Anda bisa atur kondisi di sini.
             }
         } else {
             exitTrigger.value = true
         }
     }
 
-    // Fetch scripts and updates at launch
     LaunchedEffect(Unit) {
         youtubeVM.setScript(fetchScripts() )
         getUpdate(context, navigator) { update ->
@@ -71,12 +63,11 @@ fun YoutubeWV(youtubeVM: YoutubeVM = viewModel()) {
 
     if (loadingState == LoadingState.Finished && jsScript != null)
         navigator.evaluateJavaScript(jsScript)
-    // If any update found, show the dialog.
+
     if (updateData != null) UpdateDialog(updateData, navigator)
-    // If exit button is pressed, 'finish the activity' aka 'exit the app'.
+
     if (exitTrigger.value) activity.finish()
 
-    // This is the loading screen
     val loading = state.loadingState as? LoadingState.Loading
     if (loading != null) SplashLoading(loading.progress)
 
@@ -93,20 +84,16 @@ fun YoutubeWV(youtubeVM: YoutubeVM = viewModel()) {
                 WindowManager.LayoutParams.MATCH_PARENT
             )
 
-            // Set up cookies
             val cookieManager = CookieManager.getInstance()
             cookieManager.setAcceptCookie(true)
             cookieManager.setAcceptThirdPartyCookies(webView, true)
             cookieManager.flush()
 
             state.webSettings.apply {
-                // This user agent provides native like experience.
-                // "PS4" for 4K. "Wired" for previews.
                 customUserAgentString = "Mozilla/5.0 Cobalt/25 (Sony, PS4, Wired)"
                 isJavaScriptEnabled = true
 
                 androidWebSettings.apply {
-                    //isDebugInspectorInfoEnabled = true
                     useWideViewPort = true
                     domStorageEnabled = true
                     hideDefaultVideoPoster = true
@@ -115,22 +102,10 @@ fun YoutubeWV(youtubeVM: YoutubeVM = viewModel()) {
             }
 
             webView.apply {
-
-                // Bridges the exit button click on the website to handle it natively.
                 addJavascriptInterface(ExitBridge(exitTrigger), "ExitBridge")
-
-                /*
-                Youtube's content security policy doesn't allow calling fetch on
-                3rd party websites (eg. SponsorBlock api). This bridge counters that
-                handling the requests on the native side. */
                 addJavascriptInterface(NetworkBridge(navigator), "NetworkBridge")
-
-                // Enables hardware acceleration
                 setLayerType(View.LAYER_TYPE_HARDWARE, null)
-                // Set the zoom to 25% to fit the screen. Side-effect of viewport spoofing.
                 setInitialScale(25)
-
-                // Hide scrollbars
                 isVerticalScrollBarEnabled = false
                 isHorizontalScrollBarEnabled = false
             }
